@@ -1,0 +1,242 @@
+<script type="text/ng-template" id="compare.html">
+<div ng-controller="CompareController" class="section">
+<div class="container">
+  <div class="section-header">
+    <div class="section-badge">️ Smart Compare</div>
+    <h2 class="section-title">Intelligent <span class="gradient">Product Comparison</span></h2>
+    <p class="section-subtitle">Pick two products and we'll tell you exactly which one wins and why — in simple English</p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" ng-repeat="t in compareTypes" ng-click="changeType(t.id)" ng-class="{'active': compareType === t.id}">{{t.icon}} {{t.name}}</div>
+  </div>
+
+  <div class="compare-selector">
+    <div class="compare-slot glass-card" ng-class="{'filled': product1}">
+      <div ng-if="!product1">
+        <p style="font-size:2.5rem;margin-bottom:0.5rem;"></p>
+        <p style="font-weight:600;">Product 1</p>
+        <select class="filter-select mt-2" ng-model="sel1" ng-change="selectProduct1()" ng-options="p.name for p in getList()">
+          <option value="">Choose product...</option>
+        </select>
+      </div>
+      <div ng-if="product1" style="text-align:center;">
+        <div style="font-size:2.5rem;margin-bottom:0.5rem;">{{product1.icon || (compareType==='laptop'?'💻':'🔧')}}</div>
+        <h3 style="font-weight:700;">{{product1.name}}</h3>
+        <p style="color:var(--accent-2);font-weight:700;margin-top:0.5rem;">₹{{fmt(product1.price)}}</p>
+        <button class="btn btn-sm btn-secondary mt-2" ng-click="product1=null;sel1=null;buildResult()">Change</button>
+      </div>
+    </div>
+    <div class="compare-vs">VS</div>
+    <div class="compare-slot glass-card" ng-class="{'filled': product2}">
+      <div ng-if="!product2">
+        <p style="font-size:2.5rem;margin-bottom:0.5rem;">📦</p>
+        <p style="font-weight:600;">Product 2</p>
+        <select class="filter-select mt-2" ng-model="sel2" ng-change="selectProduct2()" ng-options="p.name for p in getList()">
+          <option value="">Choose product...</option>
+        </select>
+      </div>
+      <div ng-if="product2" style="text-align:center;">
+        <div style="font-size:2.5rem;margin-bottom:0.5rem;">{{product2.icon || (compareType==='laptop'?'💻':'')}}</div>
+        <h3 style="font-weight:700;">{{product2.name}}</h3>
+        <p style="color:var(--accent-2);font-weight:700;margin-top:0.5rem;">₹{{fmt(product2.price)}}</p>
+        <button class="btn btn-sm btn-secondary mt-2" ng-click="product2=null;sel2=null;buildResult()">Change</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="text-center text-muted mt-2" ng-if="!result && (!product1 || !product2)">
+    <p style="font-size:1.1rem;">👆 Select both products to see the full comparison</p>
+  </div>
+
+  <!-- COMPREHENSIVE RESULTS -->
+  <div ng-if="result && product1 && product2" class="fade-in">
+
+    <!-- SCORE OVERVIEW -->
+    <div class="glass-card mb-3" style="background:linear-gradient(135deg,rgba(108,92,231,0.06),rgba(0,206,201,0.04));border-color:rgba(108,92,231,0.2);">
+      <h3 style="font-weight:800;text-align:center;margin-bottom:1.5rem;">📊 Score Overview</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1.25rem;">
+        <div style="text-align:center;" ng-repeat="s in result.scores">
+          <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:0.75rem;">{{s.label}}</div>
+          <div style="display:flex;align-items:center;gap:0.5rem;justify-content:center;">
+            <span style="font-weight:800;color:var(--accent-1);">{{s.p1}}</span>
+            <span style="color:var(--text-muted);font-size:0.8rem;">vs</span>
+            <span style="font-weight:800;color:var(--accent-2);">{{s.p2}}</span>
+          </div>
+          <div style="width:100%;height:6px;background:var(--bg-tertiary);border-radius:3px;margin-top:0.5rem;overflow:hidden;display:flex;">
+            <div style="height:100%;width:{{s.p1}}%;background:var(--gradient-1);border-radius:3px;transition:width 1s ease;"></div>
+            <div style="height:100%;width:{{s.p2}}%;background:var(--gradient-2);border-radius:3px;transition:width 1s ease;"></div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border-glass);text-align:center;">
+        <span style="font-size:0.85rem;color:var(--text-muted);font-weight:600;">OVERALL SCORE</span>
+        <div style="display:flex;align-items:center;gap:0.75rem;justify-content:center;margin-top:0.5rem;">
+          <span style="font-size:1.8rem;font-weight:900;color:var(--accent-1);">{{result.overall.p1}}</span>
+          <span style="color:var(--text-muted);">vs</span>
+          <span style="font-size:1.8rem;font-weight:900;color:var(--accent-2);">{{result.overall.p2}}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CATEGORY WINS -->
+    <div class="grid-2 mb-3">
+      <div class="glass-card" ng-repeat="cat in result.categories" ng-style="{'border-left': cat.winner===1 ? '3px solid var(--accent-1)' : (cat.winner===2 ? '3px solid var(--accent-2)' : '3px solid var(--text-muted)')}">
+        <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem;">
+          <span style="font-size:1.5rem;">{{cat.icon}}</span>
+          <div>
+            <h4 style="font-weight:800;">{{cat.label}}</h4>
+            <span class="verdict-chip" ng-class="cat.winner===1?'verdict-esports':(cat.winner===2?'verdict-smooth':'verdict-playable')">
+              {{cat.winner===0?'🤝 Tied':(cat.winner===1?' '+product1.name:'🥇 '+product2.name)}}
+            </span>
+          </div>
+        </div>
+        <p style="color:var(--text-secondary);font-size:0.9rem;line-height:1.75;margin-bottom:0.75rem;">{{cat.reason}}</p>
+        <div class="score-bar" style="display:flex;align-items:center;gap:0.75rem;">
+          <span style="font-size:0.75rem;color:var(--text-muted);width:60px;">{{product1.name.split(' ')[0]}}</span>
+          <div style="flex:1;height:8px;background:var(--bg-tertiary);border-radius:4px;overflow:hidden;display:flex;">
+            <div style="height:100%;width:{{cat.p1pct}}%;background:var(--gradient-1);border-radius:4px;"></div>
+            <div style="height:100%;width:{{cat.p2pct}}%;background:var(--gradient-2);border-radius:4px;"></div>
+          </div>
+          <span style="font-size:0.75rem;color:var(--text-muted);width:60px;text-align:right;">{{product2.name.split(' ')[0]}}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- DETAILED SPECS TABLE -->
+    <div class="glass-card mb-3" style="padding:0;overflow:hidden;">
+      <h3 style="font-weight:800;padding:1.25rem 1.5rem;border-bottom:1px solid var(--border-glass);"> Detailed Specifications</h3>
+      <div class="comparison-header">
+        <div style="width:30%;padding:0.85rem 1.5rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-size:0.72rem;">Feature</div>
+        <div style="flex:1;padding:0.85rem;text-align:center;font-weight:800;font-size:0.9rem;">{{product1.name}}</div>
+        <div style="flex:1;padding:0.85rem;text-align:center;font-weight:800;font-size:0.9rem;">{{product2.name}}</div>
+        <div style="width:14%;padding:0.85rem;text-align:center;font-weight:700;color:var(--text-muted);font-size:0.72rem;text-transform:uppercase;">Winner</div>
+      </div>
+      <div class="comparison-row" ng-repeat="spec in result.specs">
+        <div class="comparison-feature">{{spec.label}}</div>
+        <div class="comparison-value" ng-class="{'is-winner': spec.winner===1, 'is-loser': spec.winner===2}">
+          <span class="value-text">{{spec.val1}}</span>
+          <span class="winner-badge" ng-if="spec.winner===1">✓ BEST</span>
+        </div>
+        <div class="comparison-value" ng-class="{'is-winner': spec.winner===2, 'is-loser': spec.winner===1}">
+          <span class="value-text">{{spec.val2}}</span>
+          <span class="winner-badge" ng-if="spec.winner===2">✓ BEST</span>
+        </div>
+        <div class="comparison-winner">
+          <span ng-if="spec.winner===0" class="tie-badge">— TIE —</span>
+          <span ng-if="spec.winner===1" class="winner-name">{{product1.name}}</span>
+          <span ng-if="spec.winner===2" class="winner-name">{{product2.name}}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHOULD I SPEND MORE? -->
+    <div class="glass-card mb-3" style="background:linear-gradient(135deg,rgba(253,203,110,0.08),rgba(253,121,168,0.04));border-color:rgba(253,203,110,0.25);">
+      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1.25rem;">
+        <span style="font-size:1.5rem;">💰</span>
+        <h3 style="font-weight:800;">Should I Spend More?</h3>
+      </div>
+      <div class="grid-3" style="margin-bottom:1.25rem;">
+        <div style="text-align:center;padding:1rem;background:var(--bg-tertiary);border-radius:var(--radius-md);">
+          <div style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;margin-bottom:0.5rem;">Price Difference</div>
+          <div style="font-size:1.5rem;font-weight:900;color:var(--accent-4);">₹{{result.spendDiff.abs}}</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">{{result.spendDiff.who}} is more expensive</div>
+        </div>
+        <div style="text-align:center;padding:1rem;background:var(--bg-tertiary);border-radius:var(--radius-md);">
+          <div style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;margin-bottom:0.5rem;">Performance Gain</div>
+          <div style="font-size:1.5rem;font-weight:900;color:var(--accent-2);">{{result.spendDiff.gainPct}}%</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">better overall performance</div>
+        </div>
+        <div style="text-align:center;padding:1rem;background:var(--bg-tertiary);border-radius:var(--radius-md);">
+          <div style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;margin-bottom:0.5rem;">Verdict</div>
+          <div style="font-size:1.5rem;font-weight:900;color:{{result.spendDiff.worthIt ? 'var(--accent-2)' : 'var(--accent-3)'}};">
+            {{result.spendDiff.worthIt ? '✅ Yes' : '❌ No'}}
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">worth the extra money</div>
+        </div>
+      </div>
+      <div style="background:var(--bg-primary);border-radius:var(--radius-sm);padding:1.25rem;">
+        <p style="color:var(--text-secondary);font-size:0.92rem;line-height:1.75;">{{result.spendDiff.explanation}}</p>
+      </div>
+    </div>
+
+    <!-- PROS & CONS -->
+    <div class="grid-2 mb-3">
+      <div class="glass-card">
+        <h4 style="font-weight:800;margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem;">
+          <span style="color:var(--accent-2);">👍</span> {{product1.name}} — Pros
+        </h4>
+        <ul style="padding-left:1.25rem;">
+          <li ng-repeat="p in result.pros1" style="color:var(--text-secondary);font-size:0.9rem;padding:0.35rem 0;">{{p}}</li>
+        </ul>
+        <h4 style="font-weight:800;margin:1.25rem 0 1rem;display:flex;align-items:center;gap:0.5rem;">
+          <span style="color:var(--accent-3);">👎</span> {{product1.name}} — Cons
+        </h4>
+        <ul style="padding-left:1.25rem;">
+          <li ng-repeat="c in result.cons1" style="color:var(--text-muted);font-size:0.9rem;padding:0.35rem 0;">{{c}}</li>
+        </ul>
+      </div>
+      <div class="glass-card">
+        <h4 style="font-weight:800;margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem;">
+          <span style="color:var(--accent-2);"></span> {{product2.name}} — Pros
+        </h4>
+        <ul style="padding-left:1.25rem;">
+          <li ng-repeat="p in result.pros2" style="color:var(--text-secondary);font-size:0.9rem;padding:0.35rem 0;">{{p}}</li>
+        </ul>
+        <h4 style="font-weight:800;margin:1.25rem 0 1rem;display:flex;align-items:center;gap:0.5rem;">
+          <span style="color:var(--accent-3);">👎</span> {{product2.name}} — Cons
+        </h4>
+        <ul style="padding-left:1.25rem;">
+          <li ng-repeat="c in result.cons2" style="color:var(--text-muted);font-size:0.9rem;padding:0.35rem 0;">{{c}}</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- BEGINNER EXPLANATIONS -->
+    <div class="glass-card mb-3">
+      <h3 style="font-weight:800;margin-bottom:1.25rem;"> What Do These Specs Mean?</h3>
+      <div class="grid-3">
+        <div style="padding:1rem;background:var(--bg-card);border-radius:var(--radius-sm);border-left:3px solid var(--accent-1);" ng-repeat="e in result.beginnerNotes">
+          <h4 style="font-weight:700;font-size:0.9rem;margin-bottom:0.5rem;">{{e.term}}</h4>
+          <p style="color:var(--text-secondary);font-size:0.82rem;line-height:1.65;">{{e.note}}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI FINAL VERDICT -->
+    <div class="glass-card mb-3" style="background:linear-gradient(135deg,rgba(108,92,231,0.12),rgba(0,206,201,0.06));border:1px solid rgba(108,92,231,0.3);box-shadow:0 0 40px rgba(108,92,231,0.1);">
+      <div style="text-align:center;padding:1rem 1.5rem;">
+        <div style="font-size:3rem;margin-bottom:0.5rem;">🏆</div>
+        <h2 style="font-weight:900;font-size:1.8rem;margin-bottom:0.75rem;">{{result.aiVerdict.title}}</h2>
+        <p style="color:var(--text-secondary);max-width:650px;margin:0 auto 1.5rem;line-height:1.8;">{{result.aiVerdict.why}}</p>
+      </div>
+
+      <div class="grid-2" style="margin-top:1.5rem;">
+        <div style="background:var(--bg-primary);border-radius:var(--radius-md);padding:1.5rem;border:1px solid var(--border-glass);">
+          <h4 style="font-weight:800;margin-bottom:1rem;color:var(--accent-2);">🎯 Who Should Buy {{product1.name}}?</h4>
+          <div ng-repeat="u in result.aiVerdict.who1" style="display:flex;align-items:center;gap:0.5rem;padding:0.4rem 0;color:var(--text-secondary);font-size:0.9rem;">
+            <span style="color:var(--accent-2);">✓</span> {{u}}
+          </div>
+        </div>
+        <div style="background:var(--bg-primary);border-radius:var(--radius-md);padding:1.5rem;border:1px solid var(--border-glass);">
+          <h4 style="font-weight:800;margin-bottom:1rem;color:var(--accent-2);">🎯 Who Should Buy {{product2.name}}?</h4>
+          <div ng-repeat="u in result.aiVerdict.who2" style="display:flex;align-items:center;gap:0.5rem;padding:0.4rem 0;color:var(--text-secondary);font-size:0.9rem;">
+            <span style="color:var(--accent-2);">✓</span> {{u}}
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:2rem;text-align:center;">
+        <h4 style="font-weight:800;margin-bottom:1rem;">🛒 Where to Buy</h4>
+        <div style="display:flex;justify-content:center;gap:1rem;flex-wrap:wrap;">
+          <a ng-href="{{product1.amazonLink || '#'}}" target="_blank" class="btn btn-primary btn-sm" ng-if="product1.amazonLink"> {{product1.name}} on Amazon</a>
+          <a ng-href="{{product1.flipkartLink || '#'}}" target="_blank" class="btn btn-accent btn-sm" ng-if="product1.flipkartLink">🛍️ {{product1.name}} on Flipkart</a>
+          <a ng-href="{{product2.amazonLink || '#'}}" target="_blank" class="btn btn-primary btn-sm" ng-if="product2.amazonLink">🛒 {{product2.name}} on Amazon</a>
+          <a ng-href="{{product2.flipkartLink || '#'}}" target="_blank" class="btn btn-accent btn-sm" ng-if="product2.flipkartLink">🛍️ {{product2.name}} on Flipkart</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</script>
